@@ -1,8 +1,9 @@
 // The potato planter on a PC: the firmware's code with a simulated machine, on the bus of can-tcp-hub.
 #include "keyboard.hpp"
 #include "plant.hpp"
-#include "vt_app.hpp"
+#include "planter.hpp"
 
+#include "agiso_implement/implement_runtime.hpp"
 #include "isobus/hardware_integration/can_hardware_interface.hpp"
 #include "isobus/hardware_integration/proemion_canlink_interface.hpp"
 #include "isobus/isobus/can_network_manager.hpp"
@@ -26,6 +27,24 @@ std::atomic_bool running{true};
 
 class Logger : public isobus::CANStackLogger {
     void sink_CAN_stack_log(LoggingLevel, const std::string &text) override { std::cout << text << std::endl; }
+};
+
+class SimulatedHal : public krumpli::Hal {
+public:
+    Plant plant;
+    void set_motor(float pct) override { pwm_ = pct; }
+    krumpli::PulseSample take_encoder() override {
+        const auto now = Clock::now();
+        const float dt = std::chrono::duration<float>(now - last_).count();
+        last_ = now;
+        return plant.step(dt, pwm_);
+    }
+    bool work_contact() override { return plant.lowered; }
+
+private:
+    using Clock = std::chrono::steady_clock;
+    Clock::time_point last_ = Clock::now();
+    float pwm_ = 0.0f;
 };
 } // namespace
 
@@ -56,8 +75,12 @@ int main(int argc, char **argv) {
         return 1;
     }
 
-    krumpli::VtApp app{krumpli::Settings()};
-    if (!app.start(KRUMPLI_POOL, KRUMPLI_POOL_SIZE)) {
+    SimulatedHal hal;
+    Plant &plant = hal.plant;
+    // not the seeder's number, so both can be on one bus
+    krumpli::Planter planter(hal, krumpli::Settings(), {0x16B01, "PC", "PC"}, KRUMPLI_POOL, KRUMPLI_POOL_SIZE);
+    agiso::ImplementRuntime runtime(planter);
+    if (!runtime.start(0)) {
         std::cout << "The implement did not start" << std::endl;
         return 1;
     }
@@ -80,10 +103,6 @@ int main(int argc, char **argv) {
         }).detach();
     }
 
-    using Clock = std::chrono::steady_clock;
-    Plant plant;
-    float pwm = 0.0f;
-    auto last = Clock::now();
     while (running) {
         std::this_thread::sleep_for(std::chrono::milliseconds(20));
         std::string keys;
@@ -99,13 +118,11 @@ int main(int argc, char **argv) {
             if (key == 'e') plant.jammed = !plant.jammed;
             if (key == 'm') std::cout << "Munkakapcsoló: " << (plant.lowered ? "LENT" : "FENT") << std::endl;
             if (key == 'e') std::cout << "Elakadás: " << (plant.jammed ? "be" : "ki") << std::endl;
-            if (key == 'a') std::cout << app.status() << "\nCsészék: " << plant.cups() << std::endl;
+            if (key == 'a') std::cout << planter.status() << "\nCsészék: " << plant.cups() << std::endl;
         }
-        const auto now = Clock::now();
-        const float dt = std::chrono::duration<float>(now - last).count();
-        last = now;
-        pwm = app.update(isobus::SystemTiming::get_timestamp_ms(), dt, plant.step(dt, pwm), plant.lowered, false);
+        runtime.update();
     }
+    runtime.stop();
     isobus::CANHardwareInterface::stop();
     std::cout.flush();
     std::_Exit(0);   // do not wait for the stack's threads

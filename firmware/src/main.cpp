@@ -1,19 +1,23 @@
 // Potato planter controller, ESP32S3 RCv1.7. VT screens, motor test, calibration, test run, WiFi update. It does not plant yet.
 #include "board_io.hpp"
 #include "ota_web.hpp"
+#include "planter.hpp"
 #include "storage.hpp"
-#include "vt_app.hpp"
 
+#include "agiso_implement/implement_runtime.hpp"
 #include "isobus/hardware_integration/can_hardware_interface.hpp"
 #include "isobus/hardware_integration/twai_plugin.hpp"
 #include "isobus/isobus/can_stack_logger.hpp"
 #include "isobus/utility/system_timing.hpp"
 
 #include "esp_log.h"
+#include "esp_mac.h"
 #include "esp_system.h"
 #include "esp_task_wdt.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+
+#include <cstdio>
 
 extern "C" const std::uint8_t pool_start[] asm("_binary_krumpliulteto_iop_start");
 extern "C" const std::uint8_t pool_end[] asm("_binary_krumpliulteto_iop_end");
@@ -29,6 +33,28 @@ class StackLogger final : public isobus::CANStackLogger {
     }
 };
 StackLogger stack_logger;
+
+class BoardHal final : public krumpli::Hal {
+public:
+    explicit BoardHal(bool io_ok) : io_ok_(io_ok) {}
+    void set_motor(float pct) override { board_io::set_motor(io_ok_ && !ota_web::busy() ? pct : 0.0f); }
+    krumpli::PulseSample take_encoder() override { return board_io::take_encoder(); }
+    bool work_contact() override { return board_io::work_contact(); }
+    bool motor_locked() override { return ota_web::busy(); }
+
+private:
+    const bool io_ok_;
+};
+
+/// From the MAC address, so two panels do not have the same NAME on the bus.
+krumpli::Unit this_unit() {
+    std::uint8_t mac[6] = {};
+    if (esp_efuse_mac_get_default(mac) != ESP_OK) ESP_LOGE(TAG, "No MAC address");
+    char serial[13];
+    std::snprintf(serial, sizeof(serial), "%02X%02X%02X%02X%02X%02X", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+    const std::uint32_t low = (static_cast<std::uint32_t>(mac[3]) << 16) | (static_cast<std::uint32_t>(mac[4]) << 8) | mac[5];
+    return {low & 0x1FFFFF, serial, "ESP32S3 RCv1.7"};
+}
 } // namespace
 
 extern "C" void app_main() {
@@ -55,8 +81,10 @@ extern "C" void app_main() {
     const bool can_ok = isobus::CANHardwareInterface::start() && can->get_is_valid();
     if (!can_ok) ESP_LOGE(TAG, "CAN start failed");
 
-    static krumpli::VtApp app(settings);
-    if (can_ok && !app.start(pool_start, static_cast<std::uint32_t>(pool_end - pool_start))) ESP_LOGE(TAG, "ISOBUS start failed");
+    static BoardHal hal(io_ok);
+    static krumpli::Planter planter(hal, settings, this_unit(), pool_start, static_cast<std::uint32_t>(pool_end - pool_start));
+    static agiso::ImplementRuntime runtime(planter);
+    if (can_ok && !runtime.start(0)) ESP_LOGE(TAG, "ISOBUS start failed");
 
     // WiFi is what the next update needs; without it the bootloader goes back to the previous firmware
     if (web_ok) ota_web::confirm_running_firmware();
@@ -69,10 +97,9 @@ extern "C" void app_main() {
         esp_task_wdt_reset();
         const std::uint32_t now = isobus::SystemTiming::get_timestamp_ms();
         const bool ota = ota_web::busy();
-        const float pwm = app.update(now, CYCLE_MS / 1000.0f, board_io::take_encoder(), board_io::work_contact(), ota);
-        board_io::set_motor(io_ok && !ota ? pwm : 0.0f);
-        ota_web::report(app.moving(), ota, app.status());
-        if (!ota && app.take_settings_to_save(now) && !storage::save(app.settings())) ESP_LOGE(TAG, "Saving settings failed");
+        runtime.update();   // the motor is off while an update runs, see BoardHal
+        ota_web::report(planter.moving(), ota, planter.status());
+        if (!ota && planter.take_settings_to_save(now) && !storage::save(planter.settings())) ESP_LOGE(TAG, "Saving settings failed");
 
         if (can_ok && tick % 50 == 0) {   // recover from bus off, e.g. when the board starts without a terminal
             twai_status_info_t st{};

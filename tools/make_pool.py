@@ -10,6 +10,7 @@ Layout: data masks are 480 x 480, soft keys 60 x 60 (the AgIsoVirtualTerminal de
 Texts are Hungarian, ISO 8859-2 (font type 2). Python 3.10+, standard library only.
 """
 
+import hashlib
 import pathlib
 import struct
 
@@ -699,7 +700,7 @@ def build():
     return p
 
 
-def write_header(p, path):
+def write_header(p, data, path):
     def section(title, names):
         lines = [f"\t// {title}"]
         for n in names:
@@ -716,6 +717,8 @@ def write_header(p, path):
         "",
         "namespace krumpli_pool",
         "{",
+        "\t// Changes with the pool, so a terminal never shows an old one it has stored",
+        f'\tconstexpr char POOL_VERSION[] = "K{hashlib.sha256(data).hexdigest()[:6].upper()}";',
         *section("Masks", ["DM_MAIN", "DM_SETTINGS", "DM_SERVICE", "DM_CALIBRATION", "DM_TEST_RUN", "DM_MOTOR_TEST", "AM_JAM", "AM_LAG",
                            "AM_NO_SPEED", "AM_MOTOR"]),
         *section("Soft key masks", ["SKM_MAIN", "SKM_SETTINGS", "SKM_SERVICE", "SKM_CALIBRATION", "SKM_TEST_RUN",
@@ -739,7 +742,7 @@ def main():
     iop = ROOT / "pool" / "krumpliulteto.iop"
     iop.parent.mkdir(parents=True, exist_ok=True)
     iop.write_bytes(data)
-    write_header(p, ROOT / "include" / "krumpli_pool_ids.hpp")
+    write_header(p, data, ROOT / "include" / "krumpli_pool_ids.hpp")
     print(f"Wrote {iop} ({len(data)} bytes, {len(p.objects)} objects)")
 
 

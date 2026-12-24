@@ -1,20 +1,28 @@
 // A Virtual Terminal without a screen, for testing over the hub. It reads commands from the standard input:
-// From the AgIsoStripTill project (MIT, same author), with the hold command added.
+// From the AgIsoStripTill project (MIT, same author), with the hold, press, show, speed and stop commands added.
 //   key <code>          press a soft key (KEY_..._CODE in krumpli_pool_ids.hpp)
 //   hold <code> <ms>    keep a soft key pressed
+//   press <code>        press a soft key and send nothing more, as if the rest got lost
 //   set <id> <value>    enter a value into an input object
 //   get <id>            print a number, string or attribute-free object's value
 //   mask                print the active mask
 //   dump <file.iop>     save the pool as it is now, so vt-render can draw the live screen
+//   stop <1|0>          press / release the "Stop all implement operations" button of the tractor
+//   show <0|1>          0: show another machine, 1: show the implement again
+//   speed <km/h>        be a tractor that sends this machine selected speed, -1: send nothing
 //   wait <ms>
 #include "isobus/hardware_integration/available_can_drivers.hpp"
 #include "isobus/hardware_integration/can_hardware_interface.hpp"
 #include "isobus/isobus/can_network_manager.hpp"
+#include "isobus/isobus/isobus_shortcut_button_interface.hpp"
 #include "isobus/isobus/isobus_virtual_terminal_server.hpp"
 
+#include <array>
+#include <chrono>
 #include <fstream>
 #include <iostream>
 #include <map>
+#include <memory>
 #include <sstream>
 #include <thread>
 
@@ -70,6 +78,12 @@ public:
 	{
 		VirtualTerminalServer::select_working_set(ws);
 	}
+	/// As if the operator had switched to another machine
+	void show_another()
+	{
+		activeWorkingSet = nullptr;
+		activeWorkingSetMasterAddress = serverInternalControlFunction->get_address();
+	}
 	Client current() const
 	{
 		return managedWorkingSetList.empty() ? nullptr : managedWorkingSetList.front();
@@ -96,11 +110,23 @@ int main(int argc, char **argv)
 	{
 		HeadlessVT vt(cf);
 		vt.initialize();
+		std::unique_ptr<ShortcutButtonInterface> stopButton; // only on the bus when it is used
+		long speed_kmh = -1;
+		auto nextSpeed = std::chrono::steady_clock::now();
 		auto run = [&](int ms) {
 			const auto end = std::chrono::steady_clock::now() + std::chrono::milliseconds(ms);
 			while (std::chrono::steady_clock::now() < end)
 			{
 				vt.update();
+				if ((speed_kmh >= 0) && (std::chrono::steady_clock::now() >= nextSpeed))
+				{
+					nextSpeed = std::chrono::steady_clock::now() + std::chrono::milliseconds(100);
+					const auto raw = static_cast<std::uint16_t>(speed_kmh * 10000 / 36); // 0.001 m/s
+					const std::array<std::uint8_t, 8> data = { static_cast<std::uint8_t>(raw), static_cast<std::uint8_t>(raw >> 8), 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFD }; // no distance, forward
+					CANNetworkManager::CANNetwork.send_can_message(0xF022, data.data(), 8, cf);
+				}
+				if (stopButton)
+					stopButton->update();
 				std::this_thread::sleep_for(std::chrono::milliseconds(5));
 			}
 		};
@@ -117,6 +143,23 @@ int main(int argc, char **argv)
 				in >> a;
 				run(a);
 			}
+			else if ("speed" == what)
+			{
+				in >> speed_kmh;
+				run(300);
+			}
+			else if ("stop" == what)
+			{
+				in >> a;
+				if (!stopButton)
+				{
+					stopButton = std::make_unique<ShortcutButtonInterface>(cf, true);
+					stopButton->initialize();
+				}
+				using State = ShortcutButtonInterface::StopAllImplementOperationsState;
+				stopButton->set_stop_all_implement_operations_state(a ? State::StopImplementOperations : State::PermitAllImplementsToOperationOn);
+				run(300);
+			}
 			else if (!ws)
 			{
 				std::cout << "no working set" << std::endl;
@@ -129,6 +172,21 @@ int main(int argc, char **argv)
 				run(50);
 				vt.send_soft_key_activation_message(VirtualTerminalBase::KeyActivationCode::ButtonUnlatchedOrReleased, id, 0, static_cast<std::uint8_t>(a), ws->get_control_function());
 				run(500);
+			}
+			else if ("press" == what)
+			{
+				in >> a;
+				vt.send_soft_key_activation_message(VirtualTerminalBase::KeyActivationCode::ButtonPressedOrLatched, static_cast<std::uint16_t>(4999 + a), 0, static_cast<std::uint8_t>(a), ws->get_control_function());
+				run(50);
+			}
+			else if ("show" == what)
+			{
+				in >> a;
+				if (a)
+					vt.select_working_set(ws);
+				else
+					vt.show_another();
+				run(1500); // the VT status goes out every second
 			}
 			else if ("hold" == what)
 			{

@@ -1,6 +1,6 @@
 # Firmware (0.1.1, motorteszt, kalibráció, próbafutás)
 
-ESP32S3 RCv1.7 panelre (16 MB flash, PSRAM nélkül), ESP-IDF + AgIsoStack++. Balogh Dávid vetőgép-firmware-éből
+ESP32S3 RCv1.7 panelre (16 MB flash, PSRAM nélkül), ESP-IDF + AgIsoStack++ + [AgIsoImplementBase](https://github.com/gunicsba/AgIsoImplementBase). Balogh Dávid vetőgép-firmware-éből
 indul ki, lásd [NOTICE](NOTICE).
 
 **Ültetni még nem tud.** Ami kész:
@@ -15,6 +15,24 @@ indul ki, lásd [NOTICE](NOTICE).
 A számlálók, a fordulatszám kijelzése és az árammérés még nincs kész (ezek 0-t mutatnak). Riasztás csak a
 kalibráció és a próbafutás alatt van (elakadás, nagy lemaradás).
 **Áramkorlát sincs**: kis PWM-mel kezdj, a motor tápja legyen biztosítékon keresztül.
+
+## Felépítés
+
+| Fájl | Szerep |
+|---|---|
+| `src/planter.*` | A gép: az `agiso::Implement` megvalósítása (gombok, képernyők, motorteszt, kalibráció, próbafutás) |
+| `src/calibration.hpp`, `test_run.hpp`, `motor_test.hpp`, `jam.hpp`, `pulse.hpp` | Tiszta logika, hardver nélkül tesztelhető |
+| `src/screen.*` | Értékek küldése a terminálra: csak ami változott |
+| `src/hal.hpp` | Amit a gép a paneltől kér; itt a `board_io`, PC-n a szimulált gép adja |
+| `src/main.cpp`, `ota_web.*`, `storage.*` | Indítás, WiFi frissítés, beállítások mentése |
+
+A motor csak akkor foroghat, ha a base engedi (`in.service`): ezt minden mozgásnál a kezelő gombnyomása kéri
+(`begin_service()`), és elveszi a terminál vagy a cím elvesztése, a terminál maszkhibája, a traktor közös STOP gombja
+(*Stop all implement operations*), a 0,5 km/h feletti sebesség, kalibrációnál és próbafutásnál az is, ha a terminál
+másik gépet mutat. Nyomva tartott gombnál 300 ms jel nélkül elengedettnek számít. Magától semmi nem indul újra.
+
+A sebességjel hiánya most nem állítja meg a gépet, hogy asztalon, traktor nélkül is lehessen próbálni. Az ültetésnek
+ezt magának kell figyelnie.
 
 ## Bekötés
 

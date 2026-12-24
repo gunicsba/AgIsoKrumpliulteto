@@ -5,6 +5,8 @@
 
 namespace krumpli_pool
 {
+	// Changes with the pool, so a terminal never shows an old one it has stored
+	constexpr char POOL_VERSION[] = "K1BED73";
 	// Masks
 	constexpr std::uint16_t DM_MAIN = 1000;
 	constexpr std::uint16_t DM_SETTINGS = 1001;

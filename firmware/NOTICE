@@ -3,4 +3,4 @@ Ez a firmware Balogh Dávid Isobus_ESP_seeder_V2 projektjéből indul ki
 Az átvétel vele egyeztetve.
 
 Átvett / átdolgozott részek: src/pulse.hpp, a jeladó megszakítás (src/board_io.cpp), a WiFi és az OTA (src/ota_web.cpp),
-partitions_16mb.csv, sdkconfig.defaults, tools/agisostack_patch.py, tools/pio_patch_agisostack.py.
+partitions_16mb.csv, sdkconfig.defaults.

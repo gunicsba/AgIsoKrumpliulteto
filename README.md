@@ -112,7 +112,7 @@ Az ablakában: `m` = munkakapcsoló LENT / FENT, `e` = elakadás be / ki, `a` = 
 álló, felemelt gépnél indul: ha fut a virtuális traktor, állítsd meg (`0`). A szimulált csészesor 130,4 impulzus /
 csésze, a kalibrációnak ezt kell kiadnia. A beállítások kilépéskor elvesznek.
 
-Fordítás és a teljes lánc tesztje (hub, munkagép, kijelző nélküli terminál, kb. 1 perc):
+Fordítás (CMake 3.28+) és a teljes lánc tesztje (hub, munkagép, kijelző nélküli terminál, kb. fél perc):
 
 ```sh
 cmake -S pc -B build/pc && cmake --build build/pc --config Release --target Krumpliulteto HeadlessVT
@@ -138,7 +138,9 @@ A [firmware](firmware/README.md) az `include/krumpli_pool_ids.hpp` azonosítóit
 - színváltás *Change Attribute* paranccsal: `OBJ_STATUS_BOX`, `OBJ_WORK_SWITCH_LED` → `FILL_GREEN` / `FILL_RED` / `FILL_GREY`,
 - riasztás: *Change Active Mask* `AM_JAM`, `AM_LAG`, `AM_NO_SPEED` vagy `AM_MOTOR` maszkra, nyugtázás `KEY_ALARM_ACK_CODE`.
 
-Az [AgIsoStack++](https://github.com/Open-Agriculture/AgIsoStack-plus-plus) VT klienssel tervezzük.
+Az ISOBUS oldalt (cím, diagnosztika, VT kapcsolat, sebesség, biztonságos állapot, közös STOP gomb) az
+[AgIsoImplementBase](https://github.com/gunicsba/AgIsoImplementBase) adja, az
+[AgIsoStack++](https://github.com/Open-Agriculture/AgIsoStack-plus-plus)-ra épülve.
 
 ## Ütemterv
 
