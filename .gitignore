@@ -4,3 +4,4 @@ __pycache__/
 firmware/sdkconfig.rcv17_16mb
 *.exe
 firmware/generated/
+build/

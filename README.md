@@ -19,6 +19,7 @@ A részletes tervezési jegyzet: [docs/krumpliulteto-vezerlo.md](docs/krumpliult
 | [`render/`](render/) | vt-render képek a poolról |
 | [`docs/`](docs/) | Tervezési jegyzet |
 | [`firmware/`](firmware/) | Firmware az ESP32S3 RCv1.7 panelre |
+| [`pc/`](pc/) | Virtuális munkagép: ugyanaz a kód Windowson, szimulált géppel |
 
 ## VT felület
 
@@ -96,6 +97,28 @@ eszközével készültek:
 vt-render --pool pool/krumpliulteto.iop --out render
 ```
 
+## Kipróbálás PC-n, hardver nélkül
+
+A `Krumpliulteto.exe` ([kiadások](https://github.com/gunicsba/AgIsoKrumpliulteto/releases)) a firmware VT és szabályzó
+kódját futtatja szimulált motorral és jeladóval. Kell hozzá az
+[otthoni ISOBUS próba](https://gunicsba.github.io/ISOBUS/otthoni_proba_hu.html) csomagja (hub, virtuális traktor) és az
+AgIsoVirtualTerminal.
+
+1. Indítsd el a hubot, majd az AgIsoVirtualTerminalt a leírás szerint.
+2. Indítsd el a `Krumpliulteto.exe`-t (alapból `127.0.0.1:30004`, más port: `--interface 127.0.0.1:30002`).
+3. A terminálon: BEÁLLÍT → SZERVIZ → MOTOR / KALIBR. / PRÓBA.
+
+Az ablakában: `m` = munkakapcsoló LENT / FENT, `e` = elakadás be / ki, `a` = állapot. A kalibráció és a próbafutás csak
+álló, felemelt gépnél indul: ha fut a virtuális traktor, állítsd meg (`0`). A szimulált csészesor 130,4 impulzus /
+csésze, a kalibrációnak ezt kell kiadnia. A beállítások kilépéskor elvesznek.
+
+Fordítás és a teljes lánc tesztje (hub, munkagép, kijelző nélküli terminál, kb. 1 perc):
+
+```sh
+cmake -S pc -B build/pc && cmake --build build/pc --config Release --target Krumpliulteto HeadlessVT
+python pc/end_to_end.py build/pc/Release <can-tcp-hub.exe>
+```
+
 ## Firmware oldal
 
 ⚠️ Feltöltés előtt érdemes lecserélni az alapértelmezett, nyilvános WiFi jelszót, lásd a
@@ -122,7 +145,7 @@ Az [AgIsoStack++](https://github.com/Open-Agriculture/AgIsoStack-plus-plus) VT k
 - [x] Tervezési jegyzet
 - [x] VT object pool minta + renderek
 - [ ] Firmware: távolság olvasás, ültetés, számlálók
-- [x] Firmware: VT kliens, motorteszt, kalibráció, próbafutás, OTA frissítés WiFi-n (gépen még nincs kipróbálva)
+- [x] Firmware: VT kliens, motorteszt, kalibráció, próbafutás, OTA frissítés WiFi-n (szimulált géppel tesztelve, valódi gépen még nincs kipróbálva)
 - [ ] Hardver: motor, meghajtó, jeladó kiválasztása (lásd a jegyzet 9. pontját)
 - [ ] Később: TC-BAS, TC-SC, TC-GEO
 

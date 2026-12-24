@@ -538,7 +538,7 @@ def build():
                                [p.text(160, 32, "NORMÁL", BLACK, F16x24, RIGHT | MIDDLE),
                                 p.text(160, 32, "FORDÍTOTT", BLACK, F16x24, RIGHT | MIDDLE)], name="IN_WORK_SWITCH_INVERT"),
                   216, y),
-                 (p.text(448, 14, "Leengedett gépnél a főképernyőn LENT kell látszódjon; ha FENT, állítsd FORDÍTOTT-ra.",
+                 (p.text(448, 14, "Leengedett gépnél a főképernyőn LENT legyen; ha FENT, válts FORDÍTOTT-ra.",
                          LABEL, F6x8, LEFT | TOP), 16, y + 36)]
     settings += section_title(p, "Hajtás / jeladó", 326)
     settings += setting_row(p, "Impulzus / csésze", "imp", IN_PULSES_PER_CUP, 12800, 100, 10000000, 0.01, 2, y=356)
@@ -591,11 +591,11 @@ def build():
                 object_id=OUT_CAL_MESSAGE, name="OUT_CAL_MESSAGE", length=40), 20, 186),
         *setting_row(p, "Csészék száma (N)", "db", IN_CAL_CUPS, 20, 10, 100, 1, 0, y=226),
         *output_row(p, "Számolt impulzus", "imp", "OUT_CAL_PULSES", 2567, 1, 0, y=262),
-        *output_row(p, "Megtett csésze (becsült)", "db", "OUT_CAL_CUPS_DONE", 201, 0.1, 1, y=298),
+        *output_row(p, "Megtett csésze kb.", "db", "OUT_CAL_CUPS_DONE", 201, 0.1, 1, y=298),
         *output_row(p, "Új impulzus / csésze", "imp", "OUT_CAL_NEW", 12835, 0.01, 2, y=334, colour=DARK_GREEN),
-        *output_row(p, "Eddigi impulzus / csésze", "imp", "OUT_CAL_OLD", 12800, 0.01, 2, y=370),
+        *output_row(p, "Eddigi imp. / csésze", "imp", "OUT_CAL_OLD", 12800, 0.01, 2, y=370),
         *output_row(p, "Eltérés", "%", "OUT_CAL_DEVIATION", 100027, 0.01, 2, y=406, offset=-100000),
-        (p.text(448, 20, "Csak álló gépnél, felemelt munkakapcsolóval. A jelhez mindig előre haladva állj rá.",
+        (p.text(448, 20, "Csak álló, felemelt gépnél. A jelhez mindig előre haladva állj rá.",
                 LABEL, F6x8, LEFT | MIDDLE), 16, 446),
     ]
     p.data_mask(DM_CALIBRATION, SKM_CALIBRATION, calibration, bg=PANEL, name="DM_CALIBRATION")
@@ -637,7 +637,7 @@ def build():
         (p.rect(448, 30, rgb(5, 5, 3), rgb(5, 3, 0), 2), 16, 414),
         (p.text(440, 30, "START: indul, mint ültetéskor", BLACK, F8x12, CENTER | MIDDLE,
                 object_id=OUT_TEST_MESSAGE, name="OUT_TEST_MESSAGE", length=40), 20, 414),
-        (p.text(448, 20, "Csak álló gépnél, felemelt munkakapcsolóval. Üres tartállyal, vagy fogd fel a gumót.",
+        (p.text(448, 20, "Csak álló, felemelt gépnél. Üres tartállyal, vagy fogd fel a gumót.",
                 LABEL, F6x8, LEFT | MIDDLE), 16, 450),
     ]
     p.data_mask(DM_TEST_RUN, SKM_TEST_RUN, test, bg=PANEL, name="DM_TEST_RUN")
