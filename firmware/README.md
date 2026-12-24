@@ -1,4 +1,4 @@
-# Firmware (0.1.1, motorteszt, kalibráció, próbafutás)
+# Firmware (0.1.2, motorteszt, kalibráció, próbafutás)
 
 ESP32S3 RCv1.7 panelre (16 MB flash, PSRAM nélkül), ESP-IDF + AgIsoStack++ + [AgIsoImplementBase](https://github.com/gunicsba/AgIsoImplementBase). Balogh Dávid vetőgép-firmware-éből
 indul ki, lásd [NOTICE](NOTICE).
