@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.16)
+# not used; esp_lcd also crashes the compiler (GCC 14.2 internal error in esp_lcd_panel_rgb.c)
+set(EXCLUDE_COMPONENTS esp_lcd esp_local_ctrl cmock mqtt openthread)
+include($ENV{IDF_PATH}/tools/cmake/project.cmake)
+project(krumpliulteto)

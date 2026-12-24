@@ -1,7 +1,7 @@
 # AgIso krumpliültető vezérlő
 
-> ⚠️ **Teszt fázis.** Ez egy készülő projekt, egyelőre csak a VT felület mintája és a tervezési jegyzet van kész.
-> Nincs még firmware, nem volt gépen kipróbálva, és bármi változhat. Éles munkára ne használd.
+> ⚠️ **Teszt fázis.** Ez egy készülő projekt, a VT felület, a tervezési jegyzet és egy első firmware
+> (motorteszt, WiFi frissítés) van kész. Ültetni még nem tud, nem volt gépen kipróbálva, és bármi változhat. Éles munkára ne használd.
 
 Saját ISOBUS implement ECU egy krumpliültetőhöz: egy villanymotor hajtja az adagoló csészesort, a motor
 pozícióját a megtett távolsághoz kötjük („elektronikus fogaskerék”), a sebesség és a távolság a traktor
@@ -18,6 +18,7 @@ A részletes tervezési jegyzet: [docs/krumpliulteto-vezerlo.md](docs/krumpliult
 | [`tools/make_pool.py`](tools/make_pool.py) | A pool és a header generátora (Python 3.10+, csak standard könyvtár) |
 | [`render/`](render/) | vt-render képek a poolról |
 | [`docs/`](docs/) | Tervezési jegyzet |
+| [`firmware/`](firmware/) | Firmware az ESP32S3 RCv1.7 panelre |
 
 ## VT felület
 
@@ -39,8 +40,10 @@ Softkey-ek: tőtáv +/−, számlálók nullázása, beállítások.
 |---|---|
 | ![Beállítások](render/screen_1001.png) | ![Szerviz](render/screen_1002.png) |
 
-Beállítások: sortáv, sorok száma, tőtáv lépés, indulási előretolás, sebesség-holtsáv, impulzus/csésze.
-Szerviz: szabályzó paraméterek (Kp pozíció, PI, max. lemaradás, áramkorlát, lágyindítás), innen nyílik a kalibráció.
+Beállítások: sortáv, sorok száma, tőtáv lépés, indulási előretolás, sebesség-holtsáv, munkakapcsoló
+(NORMÁL / FORDÍTOTT, ha fordítva van bekötve), impulzus/csésze.
+Szerviz: szabályzó paraméterek (Kp pozíció, PI, max. lemaradás, áramkorlát, lágyindítás), innen nyílik a kalibráció,
+a próbafutás és a motorteszt.
 
 ### Csészesor kalibráció
 
@@ -49,6 +52,23 @@ Szerviz: szabályzó paraméterek (Kp pozíció, PI, max. lemaradás, áramkorl�
 Az impulzus/csésze mérése N csészén (10–100): LÉPTET / FINOM gombbal egy csésze a jelhez, NULLA, START, a végén
 az N-edik csésze a jelhez, MENTÉS. A képernyő mutatja az új és az eddigi értéket és az eltérést, így egy
 elszámolt csésze (kb. 1/N eltérés) feltűnik. Részletek: a tervezési jegyzet 5.1 pontja.
+
+### Próbafutás
+
+![Próbafutás](render/screen_1004.png)
+
+Cél km/h és cél tőtáv megadása, START: a motor úgy forog, mint ültetéskor (lágyindítás, teljes szabályzó), csak a
+távolság szimulált. Mutatja a cél és tényleges csésze/s-t és fordulatot, a PWM-et, az áramot, a pozícióhibát és a
+becsült max. sebességet. Futás közben +/− km/h. Részletek: a tervezési jegyzet 5.2 pontja.
+
+### Motorteszt
+
+![Motorteszt](render/screen_1005.png)
+
+A SZERVIZ képernyőről (MOTOR): a motor a beállított PWM-mel forog, amíg a FORGAT gomb nyomva van, szabályzó nélkül.
+A minimum PWM megkeresésére: PWM +/− (1 %), majd FORGAT, amíg a motor el nem indul. Mutatja a kiadott PWM-et, a
+jeladó impulzusait és a csésze/s-t. Áramkorlát itt nincs. A munkakapcsolót nem figyeli. Részletek: a tervezési
+jegyzet 5.3 pontja.
 
 ### Riasztások
 
@@ -78,9 +98,17 @@ vt-render --pool pool/krumpliulteto.iop --out render
 
 ## Firmware oldal
 
-A firmware (még nincs meg) az `include/krumpli_pool_ids.hpp` azonosítóit használja, például:
+⚠️ Feltöltés előtt érdemes lecserélni az alapértelmezett, nyilvános WiFi jelszót, lásd a
+[firmware leírását](firmware/README.md#fordítás-és-feltöltés).
+
+A [firmware](firmware/README.md) az `include/krumpli_pool_ids.hpp` azonosítóit használja, például:
 
 - tőtáv beállítás: `IN_TARGET_SPACING` (mm-ben tárolva, cm-ben kijelezve),
+- munkakapcsoló fordítás: `IN_WORK_SWITCH_INVERT` input list (0 = NORMÁL, 1 = FORDÍTOTT),
+- próbafutás: `IN_TEST_SPEED` (0,1 km/h), `IN_TEST_SPACING` (mm), START/STOP a `KEY_CAL_START_STOP`, az aktív
+  maszk (`DM_CALIBRATION` / `DM_TEST_RUN`) dönti el, melyik képernyőé,
+- motorteszt: `IN_MOTOR_TEST_PWM` (0,1 %), a `KEY_MOTOR_RUN` pressed/held alatt forog, released (vagy 500 ms
+  held nélkül) → áll; `OUT_MOTOR_TEST_STATE`, `OBJ_MOTOR_TEST_LED` (`FILL_GREEN` / `FILL_GREY`),
 - értékfrissítés *Change Numeric Value* paranccsal: `OUT_SPEED`, `OUT_SEEDS_PER_HA`, `OUT_MOTOR_CURRENT`, …,
 - motor PWM: a `VAR_MOTOR_PWM` number variable (0,01 %, 0–10000) frissítése egyszerre mozgatja a sávot és a számot,
 - állapotszöveg *Change String Value* paranccsal: `OUT_STATUS_TEXT`, `OUT_SPEED_SOURCE`, `OUT_WORK_SWITCH_TEXT`,
@@ -93,7 +121,8 @@ Az [AgIsoStack++](https://github.com/Open-Agriculture/AgIsoStack-plus-plus) VT k
 
 - [x] Tervezési jegyzet
 - [x] VT object pool minta + renderek
-- [ ] Firmware: VT kliens, sebesség/távolság olvasás, távolságkövető motorszabályzás
+- [ ] Firmware: távolság olvasás, kalibráció, távolságkövető motorszabályzás
+- [x] Firmware: VT kliens, motorteszt, OTA frissítés WiFi-n (gépen még nincs kipróbálva)
 - [ ] Hardver: motor, meghajtó, jeladó kiválasztása (lásd a jegyzet 9. pontját)
 - [ ] Később: TC-BAS, TC-SC, TC-GEO
 

@@ -1,13 +1,13 @@
 {
   "manifest_version": 1,
-  "pool_id": "e3ed8d20",
+  "pool_id": "48b9f02a",
   "pool_name": "",
   "manufacturer": "",
   "public": false,
   "known_issues": [],
-  "pool_sha256": "e3ed8d20da4e17752a433f7b0e6bbff7efbeaaf5b9ba9ae76426c3eaba41d1ba",
-  "pool_size": 7374,
-  "vt_commit": "1.6.0-59-g25bbb5a",
+  "pool_sha256": "48b9f02aea2b7f9511b77ea9a51e971d7712a4a915e25dae2917028092e6526c",
+  "pool_size": 10641,
+  "vt_commit": "1.6.0-56-g4501702-dirty",
   "render_settings": {
     "platform": "windows",
     "renderer": "JUCE software renderer",
@@ -77,7 +77,7 @@
       "object_type": "DataMask",
       "width": 480,
       "height": 480,
-      "sha256": "977060f457e21da0af5ef95b111f1624950ce7de4373c48ca87427279fa8a535"
+      "sha256": "b246ed5277b65b6f80f56a4ce79b85354bcd451ade8293f4ac771e790e1d19fa"
     },
     {
       "file": "dm_1002.png",
@@ -85,7 +85,7 @@
       "object_type": "DataMask",
       "width": 480,
       "height": 480,
-      "sha256": "81ba7430602296d7435f70f429e20d497ff51969b1b5a29b088ad55675a0884c"
+      "sha256": "83ba5483d5c47ab8e0c64ac8f207bd000b60b1ff9b2590be0a8e265686ced337"
     },
     {
       "file": "dm_1003.png",
@@ -94,6 +94,22 @@
       "width": 480,
       "height": 480,
       "sha256": "9a2fdfbdd0813b33777acfc0271dacc9682a137848f4cbf0fe7c14b8ffacfedd"
+    },
+    {
+      "file": "dm_1004.png",
+      "object_id": 1004,
+      "object_type": "DataMask",
+      "width": 480,
+      "height": 480,
+      "sha256": "52afe34658d761741a118c51a4bf3be50fdb41f4d86a164959b429e8f75dfba5"
+    },
+    {
+      "file": "dm_1005.png",
+      "object_id": 1005,
+      "object_type": "DataMask",
+      "width": 480,
+      "height": 480,
+      "sha256": "270b47933a472327d3f44e58c6ee7f6994dbdc5820a27107b8edc72ccb5f4f75"
     },
     {
       "file": "screen_1000.png",
@@ -110,7 +126,7 @@
       "object_type": "DataMask",
       "width": 630,
       "height": 480,
-      "sha256": "9e45b5b4124dc367801791cb3630c50f0901449e6436e0519d10fada91f48bcc",
+      "sha256": "4b985d6a1a5e55c0ae5f3e1c022f02c50a0fd78f5a03ee1e5ed3aad8626e5e16",
       "soft_key_mask_id": 2001
     },
     {
@@ -119,7 +135,7 @@
       "object_type": "DataMask",
       "width": 630,
       "height": 480,
-      "sha256": "e67fccfd5a0780a4ef326047bdc4f7168bf9d800af0c671e43479b7270c1785b",
+      "sha256": "cca4dc463dd615b41e0d4ac888ac8756de238ae32e71729677a909aa0f8ebe22",
       "soft_key_mask_id": 2002
     },
     {
@@ -130,6 +146,24 @@
       "height": 480,
       "sha256": "36ef1469b994628872397c0fae4febff6bf34c26fa08f0c46408ffa592e2aff2",
       "soft_key_mask_id": 2003
+    },
+    {
+      "file": "screen_1004.png",
+      "object_id": 1004,
+      "object_type": "DataMask",
+      "width": 630,
+      "height": 480,
+      "sha256": "2b5e51446da6716f5b823d31851e5baf2af0febb4a5e3727e66d9ad8e1ae0f95",
+      "soft_key_mask_id": 2004
+    },
+    {
+      "file": "screen_1005.png",
+      "object_id": 1005,
+      "object_type": "DataMask",
+      "width": 630,
+      "height": 480,
+      "sha256": "82c763d4c7be8f8116d51ebad924d6cd6632cd434cb86057af2eaf313f8dc3ec",
+      "soft_key_mask_id": 2005
     },
     {
       "file": "screen_1100.png",
@@ -193,7 +227,7 @@
       "object_type": "SoftKeyMask",
       "width": 150,
       "height": 480,
-      "sha256": "7c32573cafdcad454a93a49bea497e3c4465319f84be94df77a82956cda5f0b8",
+      "sha256": "96e951c70125d1232def5ab7b70e8548e19d22400a1a3532698e26c5a0af769e",
       "page": 1,
       "page_count": 1
     },
@@ -204,6 +238,26 @@
       "width": 150,
       "height": 480,
       "sha256": "ae879caf625f1e7572bbbdeb38a00e27c6761c5d53c9fcc32294674a22abf070",
+      "page": 1,
+      "page_count": 1
+    },
+    {
+      "file": "skm_2004.png",
+      "object_id": 2004,
+      "object_type": "SoftKeyMask",
+      "width": 150,
+      "height": 480,
+      "sha256": "2bb14e7870e4900a38d0b32ba05a2378617a6d3e3221c191b4a097d7c36f3285",
+      "page": 1,
+      "page_count": 1
+    },
+    {
+      "file": "skm_2005.png",
+      "object_id": 2005,
+      "object_type": "SoftKeyMask",
+      "width": 150,
+      "height": 480,
+      "sha256": "83cd2b12bc771e366ade541786fd606a78ec87f0631e86d379c17e0dcfb322c3",
       "page": 1,
       "page_count": 1
     },

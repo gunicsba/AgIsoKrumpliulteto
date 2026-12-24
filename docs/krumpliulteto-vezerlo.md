@@ -96,6 +96,9 @@ dolgozik = munkakapcsoló_lent && v > v_min && sebességforrás_érvényes && !r
 - `dolgozik == false` → a távolság **nem** növeli a cél pozíciót, a motor áll.
 - Később ide kerül be a TC-ből jövő section állapot is.
 - Munkakapcsoló pergésmentesítése (debounce, pl. 50–100 ms).
+- **Fordított bekötés:** Beállítások → Munkakapcsoló: NORMÁL (zárt érintkező = leengedve) vagy FORDÍTOTT. A
+  fordítás a pergésmentesítés után, egy helyen történik; a főképernyő és minden logika már a fordított értéket
+  látja. Beállításkor: leengedett gépnél a főképernyőn LENT kell látszódjon, ha FENT, akkor FORDÍTOTT kell.
 
 ### 4.1 Indulás / megállás section control nélkül
 
@@ -140,6 +143,38 @@ Szabályok:
   a kalibráció megszakad.
 - A léptetés lassú, áramkorláttal; elakadásfigyelés itt is él.
 
+### 5.2 Próbafutás (cél km/h és tőtáv)
+
+A motor úgy forog, mint ültetéskor, csak a megtett távolság szimulált. Így álló gépen kiderül, hogy a hajtás bírja-e
+a tervezett sebességet és tőtávot, és be lehet hangolni a szabályzót.
+
+- **Megadható:** cél sebesség (0,5–20 km/h, 0,1 felbontás) és cél tőtáv (10–80 cm). A tőtáv a képernyő
+  megnyitásakor a főképernyő cél tőtávját veszi át.
+- **START:** lágyindítás, utána a teljes szabályzó fut (előcsatolás + pozícióhurok + PI, 2.2 pont), a cél pozíció a
+  szimulált `d += v * dt` távolságból jön. **STOP:** a motor úgy áll meg, mint a gép felemelésekor.
+- **+/− km/h** softkey: futás közben 0,5 km/h lépéssel állítja a sebességet (gyorsítás/lassítás próbája).
+- **Kijelzés:** csésze/s és fordulat cél és tényleges, PWM, áram, pozícióhiba, szimulált út, és a **becsült max.
+  sebesség** (`v * PWM_max / PWM`, durva becslés, mert a súrlódás nem arányos). Ha a PWM tartósan a maximum
+  közelében van, vagy a pozícióhiba nő, az üzenetsor jelzi: a hajtás nem bírja ezt a sebességet/tőtávot.
+- Ugyanazok a feltételek, mint a kalibrációnál: álló gép, felemelt munkakapcsoló, bármelyik megszűnése → STOP.
+  Üres tartállyal, vagy a kiejtett gumót fel kell fogni.
+- Riasztások (elakadás, nagy lemaradás, motor hiba) itt is élnek.
+
+### 5.3 Motorteszt (fix PWM, nyomva tartásra)
+
+A legegyszerűbb hajtáspróba, szabályzó nélkül: első bekapcsoláskor, a bekötés ellenőrzésére és a **minimum PWM**
+megkeresésére (amitől a terhelt csészesor egyáltalán elindul; ez kell majd a szabályzó holtsáv-kompenzációjához).
+
+- **PWM:** beviteli mező (0–100 %, 0,1 felbontás), a **PWM +/−** softkey 1 %-ot lép.
+- **FORGAT:** a motor a beállított PWM-mel forog, **amíg a gomb nyomva van** (Soft Key Activation pressed / held),
+  felengedésre (released) azonnal áll. Biztonsági leállás akkor is, ha 500 ms-ig nem jön held üzenet (elveszett
+  released), és a képernyő elhagyásakor.
+- **Kijelzés:** állapot (ÁLL / FOROG), a ténylegesen kiadott PWM, a jeladó imp/s, a képernyő megnyitása óta számolt
+  impulzus (ebből látszik, hogy egyáltalán mozdul-e) és a csésze/s. A jeladó egycsatornás, irányt nem mutat.
+- **Minimum PWM keresése:** alacsony PWM-ről indulva FORGAT, ha nem indul, PWM + és újra, amíg el nem indul.
+- **A munkakapcsolót nem figyeli** (padon, gép nélkül is használható). **Áramkorlát nincs**: a MOT9 kimenet áramát a panel
+  nem méri (a GPIO14 árammérő a Cytron-kimeneten van), kis PWM-mel kell kezdeni.
+
 ---
 
 ## 6. VT felület (minimális)
@@ -157,6 +192,11 @@ Szabályok:
 - `impulzus_per_csésze` (0,01 felbontás, kalibrációval mérve vagy beírva)
 - Kalibráció képernyő: lépésjelző, N, számolt impulzus, becsült megtett csésze, új és régi érték, eltérés %;
   softkey-ek: LÉPTET, FINOM, NULLA, START/STOP, MENTÉS
+- Próbafutás képernyő (5.2): cél km/h és tőtáv, cél/tényleges csésze/s és fordulat, PWM, áram, pozícióhiba,
+  szimulált út, becsült max. sebesség; softkey-ek: +/− km/h, START/STOP
+- Motorteszt képernyő (5.3): PWM bevitel, állapot, kiadott PWM, jeladó imp/s, impulzus, csésze/s; softkey-ek:
+  PWM +/−, FORGAT (nyomva tartásra)
+- Munkakapcsoló: NORMÁL / FORDÍTOTT
 - Szabályzó paraméterek (`Kp_pos`, PI erősítések, `max_lemaradás`) – szerviz szint
 - Indulási előretolás
 - Sebesség-holtsáv
@@ -179,8 +219,20 @@ AUX-N funkciók (opcionális): tőtáv +/-.
 
 - Bármely tiltó riasztás → motor áll.
 - Busz-kiesés (nincs sebesség) → motor áll, riasztás.
-- Forgatásos kalibráció csak álló gépnél és felemelt munkakapcsolónál.
+- Forgatásos kalibráció és próbafutás csak álló gépnél és felemelt munkakapcsolónál.
+- Motorteszt: csak nyomva tartott FORGAT gombbal forog, a munkakapcsolót nem figyeli (5.3).
 - Motor indulási áramkorlát, lágyindítás.
+
+### 7.1 Firmware frissítés (OTA, WiFi)
+
+A firmware-nek **mindenképp** frissíthetőnek kell lennie WiFi-n keresztül (OTA), hogy a gépre szerelt dobozt ne
+kelljen USB-hez kibontani.
+
+- Az ESP32-S3 saját WiFi-jét használja (az Ethernet és a CAN mellett). Kétpartíciós OTA séma (`ota_0` / `ota_1`),
+  így egy félresikerült frissítés után a régi képre lehet visszaállni (rollback, ha az új kép nem jelzi magát jónak).
+- Frissítés csak álló motornál; OTA alatt a motor nem indítható.
+- Most: saját WiFi hálózat (KRUMPLI-XXXX), mindig bekapcsolva, közös jelszóval. Nyitott: élesben is mindig fusson-e,
+  és legyen-e panelenként külön jelszó.
 
 ---
 
@@ -199,4 +251,6 @@ AUX-N funkciók (opcionális): tőtáv +/-.
 - [ ] Csészék száma a csészesoron (N alapértékéhez: egy teljes kör, ha 10–100 közé esik)
 - [ ] Hol legyen a kalibrációs jel (kiejtési pont vagy festett jel)?
 - [ ] Sortáv, sorszám
+- [ ] OTA: mindig bekapcsolt WiFi vagy szerviz mód, panelenkénti jelszó (7.1)
+- [ ] A motor áramának mérése (a MOT9 kimenetén nincs árammérő)
 - [ ] Szükség van-e kézi sebességforrásra (pl. saját radar / GNSS) nem ISOBUS traktorhoz?

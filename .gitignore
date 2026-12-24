@@ -1,2 +1,6 @@
 __pycache__/
 *.pyc
+.pio/
+firmware/sdkconfig.rcv17_16mb
+*.exe
+firmware/generated/

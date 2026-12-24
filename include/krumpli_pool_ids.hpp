@@ -10,6 +10,8 @@ namespace krumpli_pool
 	constexpr std::uint16_t DM_SETTINGS = 1001;
 	constexpr std::uint16_t DM_SERVICE = 1002;
 	constexpr std::uint16_t DM_CALIBRATION = 1003;
+	constexpr std::uint16_t DM_TEST_RUN = 1004;
+	constexpr std::uint16_t DM_MOTOR_TEST = 1005;
 	constexpr std::uint16_t AM_JAM = 1100;
 	constexpr std::uint16_t AM_LAG = 1101;
 	constexpr std::uint16_t AM_NO_SPEED = 1102;
@@ -19,6 +21,8 @@ namespace krumpli_pool
 	constexpr std::uint16_t SKM_SETTINGS = 2001;
 	constexpr std::uint16_t SKM_SERVICE = 2002;
 	constexpr std::uint16_t SKM_CALIBRATION = 2003;
+	constexpr std::uint16_t SKM_TEST_RUN = 2004;
+	constexpr std::uint16_t SKM_MOTOR_TEST = 2005;
 	constexpr std::uint16_t SKM_ALARM = 2100;
 	// Soft keys (object ids)
 	constexpr std::uint16_t KEY_SPACING_UP = 5000;
@@ -34,6 +38,13 @@ namespace krumpli_pool
 	constexpr std::uint16_t KEY_CAL_ZERO = 5011;
 	constexpr std::uint16_t KEY_CAL_START_STOP = 5012;
 	constexpr std::uint16_t KEY_CAL_SAVE = 5013;
+	constexpr std::uint16_t KEY_TEST_RUN = 5014;
+	constexpr std::uint16_t KEY_TEST_SPEED_UP = 5015;
+	constexpr std::uint16_t KEY_TEST_SPEED_DOWN = 5016;
+	constexpr std::uint16_t KEY_MOTOR_TEST = 5017;
+	constexpr std::uint16_t KEY_MOTOR_PWM_UP = 5018;
+	constexpr std::uint16_t KEY_MOTOR_PWM_DOWN = 5019;
+	constexpr std::uint16_t KEY_MOTOR_RUN = 5020;
 	// Soft key codes (Soft Key Activation message)
 	constexpr std::uint8_t KEY_SPACING_UP_CODE = 1;
 	constexpr std::uint8_t KEY_SPACING_DOWN_CODE = 2;
@@ -48,7 +59,14 @@ namespace krumpli_pool
 	constexpr std::uint8_t KEY_CAL_ZERO_CODE = 12;
 	constexpr std::uint8_t KEY_CAL_START_STOP_CODE = 13;
 	constexpr std::uint8_t KEY_CAL_SAVE_CODE = 14;
-	// Fill attributes for Change Attribute (status box, work switch LED, calibration steps)
+	constexpr std::uint8_t KEY_TEST_RUN_CODE = 15;
+	constexpr std::uint8_t KEY_TEST_SPEED_UP_CODE = 16;
+	constexpr std::uint8_t KEY_TEST_SPEED_DOWN_CODE = 17;
+	constexpr std::uint8_t KEY_MOTOR_TEST_CODE = 18;
+	constexpr std::uint8_t KEY_MOTOR_PWM_UP_CODE = 19;
+	constexpr std::uint8_t KEY_MOTOR_PWM_DOWN_CODE = 20;
+	constexpr std::uint8_t KEY_MOTOR_RUN_CODE = 21;
+	// Fill attributes for Change Attribute (status box, work switch LED, calibration steps, motor test LED)
 	constexpr std::uint16_t FILL_GREEN = 30001;
 	constexpr std::uint16_t FILL_RED = 30002;
 	constexpr std::uint16_t FILL_GREY = 30003;
@@ -75,6 +93,20 @@ namespace krumpli_pool
 	constexpr std::uint16_t OUT_MOTOR_CURRENT = 6018;
 	constexpr std::uint16_t VAR_MOTOR_PWM = 6019;
 	constexpr std::uint16_t OUT_MOTOR_RPM = 6020;
+	constexpr std::uint16_t IN_ROW_SPACING = 6100;
+	constexpr std::uint16_t IN_ROW_COUNT = 6101;
+	constexpr std::uint16_t IN_SPACING_STEP = 6102;
+	constexpr std::uint16_t IN_START_ADVANCE = 6103;
+	constexpr std::uint16_t IN_SPEED_DEADBAND = 6104;
+	constexpr std::uint16_t IN_PULSES_PER_CUP = 6105;
+	constexpr std::uint16_t IN_WORK_SWITCH_INVERT = 6106;
+	constexpr std::uint16_t IN_KP_POS = 6200;
+	constexpr std::uint16_t IN_PI_KP = 6201;
+	constexpr std::uint16_t IN_PI_KI = 6202;
+	constexpr std::uint16_t IN_MAX_LAG = 6203;
+	constexpr std::uint16_t IN_CURRENT_LIMIT = 6204;
+	constexpr std::uint16_t IN_SOFT_START = 6205;
+	constexpr std::uint16_t IN_CAL_CUPS = 6300;
 	constexpr std::uint16_t OUT_CAL_PULSES = 6301;
 	constexpr std::uint16_t OUT_CAL_CUPS_DONE = 6302;
 	constexpr std::uint16_t OUT_CAL_NEW = 6303;
@@ -84,4 +116,25 @@ namespace krumpli_pool
 	constexpr std::uint16_t OBJ_CAL_STEP1 = 6307;
 	constexpr std::uint16_t OBJ_CAL_STEP2 = 6308;
 	constexpr std::uint16_t OBJ_CAL_STEP3 = 6309;
+	constexpr std::uint16_t IN_TEST_SPEED = 6400;
+	constexpr std::uint16_t IN_TEST_SPACING = 6401;
+	constexpr std::uint16_t OUT_TEST_CUPS_TARGET = 6402;
+	constexpr std::uint16_t OUT_TEST_CUPS_ACTUAL = 6403;
+	constexpr std::uint16_t OUT_TEST_RPM_TARGET = 6404;
+	constexpr std::uint16_t OUT_TEST_RPM_ACTUAL = 6405;
+	constexpr std::uint16_t OUT_TEST_PWM_BAR = 6406;
+	constexpr std::uint16_t OUT_TEST_PWM = 6407;
+	constexpr std::uint16_t OUT_TEST_CURRENT = 6408;
+	constexpr std::uint16_t OUT_TEST_POSITION_ERROR = 6409;
+	constexpr std::uint16_t OUT_TEST_DISTANCE = 6410;
+	constexpr std::uint16_t OUT_TEST_MAX_SPEED = 6411;
+	constexpr std::uint16_t OUT_TEST_MESSAGE = 6412;
+	constexpr std::uint16_t IN_MOTOR_TEST_PWM = 6500;
+	constexpr std::uint16_t OUT_MOTOR_TEST_STATE = 6501;
+	constexpr std::uint16_t OBJ_MOTOR_TEST_LED = 6502;
+	constexpr std::uint16_t OUT_MOTOR_TEST_PWM_BAR = 6503;
+	constexpr std::uint16_t OUT_MOTOR_TEST_PWM = 6504;
+	constexpr std::uint16_t OUT_MOTOR_TEST_HZ = 6505;
+	constexpr std::uint16_t OUT_MOTOR_TEST_CUPS = 6506;
+	constexpr std::uint16_t OUT_MOTOR_TEST_PULSES = 6508;
 } // namespace krumpli_pool
