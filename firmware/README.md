@@ -1,4 +1,4 @@
-# Firmware (0.1, motorteszt)
+# Firmware (0.1.1, motorteszt, kalibráció, próbafutás)
 
 ESP32S3 RCv1.7 panelre (16 MB flash, PSRAM nélkül), ESP-IDF + AgIsoStack++. Balogh Dávid vetőgép-firmware-éből
 indul ki, lásd [NOTICE](NOTICE).
@@ -7,10 +7,13 @@ indul ki, lásd [NOTICE](NOTICE).
 
 - a VT képernyők és a beállítások (elmentve az NVS-be),
 - a **motorteszt**: MOT9 kimenet, fix PWM, amíg a FORGAT nyomva van,
+- a **kalibráció** (impulzus / csésze N csészén),
+- a **próbafutás**: a szabályzó szimulált távolságot követ, adott km/h-val és tőtávval,
 - a jeladó (FLOW1), a munkakapcsoló (WORK1) és az ISOBUS sebesség kijelzése,
 - firmware frissítés WiFi-n.
 
-A kalibráció, a próbafutás, a számlálók, a riasztások és az árammérés még nincs kész.
+A számlálók, a fordulatszám kijelzése és az árammérés még nincs kész (ezek 0-t mutatnak). Riasztás csak a
+kalibráció és a próbafutás alatt van (elakadás, nagy lemaradás).
 **Áramkorlát sincs**: kis PWM-mel kezdj, a motor tápja legyen biztosítékon keresztül.
 
 ## Bekötés
@@ -50,8 +53,26 @@ vagy a webet, a következő újraindításkor a panel visszaáll az előzőre.
 A partíciós tábla ugyanaz, mint a vetőgépé, ezért a két firmware OTA-val cserélhető egymásra (itt a `firmware.bin`, ott
 a `..._OTA.bin`). A beállításaik külön vannak.
 
-## Teszt
+## Kipróbálás a panelen
+
+Kell hozzá ISOBUS terminál, motor és jeladó. A munkakapcsoló FENT, a gép áll; asztalon sebességjel nem kell.
+Legyen kéznél a motor tápjának kapcsolója.
+
+1. **MOTOR:** kis PWM-ről indulva keresd meg, amivel a motor biztosan elindul. Az impulzusnak közben nőnie kell. Ezt a
+   PWM-et hagyd beállítva, a kalibráció is ezzel forgat.
+2. **KALIBR.:** LÉPTET / FINOM, NULLA, START, majd FINOM és MENTÉS. A START N − ½ csészénél áll meg az eddigi érték
+   szerint; ha az rossz volt, START-tal folytatható, STOP-pal állítható meg.
+3. **PRÓBA:** kis sebességgel kezdd (1-2 km/h), START, majd + km/h. STOP-ra, a gép leengedésére, elindulására vagy a
+   képernyő elhagyására a motor megáll, és magától nem indul újra.
+4. Próbáld ki a leállásokat is: munkakapcsoló LENT, jeladó kihúzva (1-2 s után ELAKADÁS), másik képernyő.
+
+A kalibráció és a próbafutás START után gombnyomás nélkül forgat. Ha a terminál kapcsolata megszakad, a motor csak
+az időtúllépés után, néhány másodperccel később áll meg.
+
+## Teszt (PC)
 
 ```sh
-clang++ -std=c++17 firmware/tests/test_motor_test.cpp -o test_motor_test.exe && ./test_motor_test.exe
+for t in motor_test calibration test_run messages; do
+  clang++ -std=c++17 firmware/tests/test_$t.cpp -o test_$t.exe && ./test_$t.exe
+done
 ```

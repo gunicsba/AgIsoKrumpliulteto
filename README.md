@@ -1,7 +1,7 @@
 # AgIso krumpliültető vezérlő
 
 > ⚠️ **Teszt fázis.** Ez egy készülő projekt, a VT felület, a tervezési jegyzet és egy első firmware
-> (motorteszt, WiFi frissítés) van kész. Ültetni még nem tud, nem volt gépen kipróbálva, és bármi változhat. Éles munkára ne használd.
+> (motorteszt, kalibráció, próbafutás, WiFi frissítés) van kész. Ültetni még nem tud, nem volt gépen kipróbálva, és bármi változhat. Éles munkára ne használd.
 
 Saját ISOBUS implement ECU egy krumpliültetőhöz: egy villanymotor hajtja az adagoló csészesort, a motor
 pozícióját a megtett távolsághoz kötjük („elektronikus fogaskerék”), a sebesség és a távolság a traktor
@@ -121,8 +121,8 @@ Az [AgIsoStack++](https://github.com/Open-Agriculture/AgIsoStack-plus-plus) VT k
 
 - [x] Tervezési jegyzet
 - [x] VT object pool minta + renderek
-- [ ] Firmware: távolság olvasás, kalibráció, távolságkövető motorszabályzás
-- [x] Firmware: VT kliens, motorteszt, OTA frissítés WiFi-n (gépen még nincs kipróbálva)
+- [ ] Firmware: távolság olvasás, ültetés, számlálók
+- [x] Firmware: VT kliens, motorteszt, kalibráció, próbafutás, OTA frissítés WiFi-n (gépen még nincs kipróbálva)
 - [ ] Hardver: motor, meghajtó, jeladó kiválasztása (lásd a jegyzet 9. pontját)
 - [ ] Később: TC-BAS, TC-SC, TC-GEO
 

@@ -1,5 +1,7 @@
 #include "vt_app.hpp"
 
+#include "messages.hpp"
+
 #include "isobus/isobus/can_NAME_filter.hpp"
 #include "isobus/isobus/can_network_manager.hpp"
 #include "isobus/isobus/can_partnered_control_function.hpp"
@@ -25,9 +27,8 @@ struct Fixed {
 constexpr Fixed NOT_YET[] = {
     {OUT_ACTUAL_SPACING, 0}, {OUT_POSITION_ERROR_BAR, 50}, {OUT_POSITION_ERROR, 10000}, {OUT_AREA_DAY, 0},
     {OUT_AREA_TOTAL, 0}, {OUT_SEEDS_DAY, 0}, {OUT_SEEDS_TOTAL, 0}, {OUT_MOTOR_CURRENT, 0}, {OUT_MOTOR_RPM, 0},
-    {OUT_CAL_PULSES, 0}, {OUT_CAL_CUPS_DONE, 0}, {OUT_CAL_NEW, 0}, {OUT_CAL_DEVIATION, 100000},
-    {OUT_TEST_CUPS_TARGET, 0}, {OUT_TEST_CUPS_ACTUAL, 0}, {OUT_TEST_RPM_TARGET, 0}, {OUT_TEST_RPM_ACTUAL, 0},
-    {OUT_TEST_CURRENT, 0}, {OUT_TEST_POSITION_ERROR, 10000}, {OUT_TEST_DISTANCE, 0}, {OUT_TEST_MAX_SPEED, 0},
+    // the pulses per motor turn are not known, and the MOT9 current is not measured
+    {OUT_TEST_RPM_TARGET, 0}, {OUT_TEST_RPM_ACTUAL, 0}, {OUT_TEST_CURRENT, 0},
 };
 } // namespace
 
@@ -79,12 +80,19 @@ float VtApp::update(std::uint32_t now_ms, float dt_s, const PulseSample &encoder
         sent_numbers_.clear();
         sent_texts_.clear();
         events.clear();
+        stop_motion();
     }
     motor_.allow(connected_ && mask_ == DM_MOTOR_TEST && !ota_busy);
+    // these run without a held key: only with the screen visible, the machine stopped and the planter lifted
+    const bool may_run = connected_ && !ota_busy && on_screen() && !moving() && !work_down_;
+    calibration_.allow(may_run && mask_ == DM_CALIBRATION);
+    jog_.allow(may_run && mask_ == DM_CALIBRATION);
+    test_run_.allow(may_run && mask_ == DM_TEST_RUN);
     if (connected_)
         for (const Event &e : events) on_event(e);
 
     rate_.update(dt_s, encoder, 0.5f);
+    control_rate_.update(dt_s, encoder, 0.5f);
     test_pulses_ += encoder.count;
     // work switch: closed contact = lowered, unless inverted; 60 ms debounce
     const bool down = work_contact != (settings_.get(IN_WORK_SWITCH_INVERT) != 0);
@@ -93,6 +101,24 @@ float VtApp::update(std::uint32_t now_ms, float dt_s, const PulseSample &encoder
     read_speed(now_ms);
 
     pwm_ = motor_.step(now_ms, dt_s * 1000.0f, settings_.get(IN_MOTOR_TEST_PWM) * 0.1f, settings_.get(IN_SOFT_START));
+    jog_.step(now_ms, dt_s * 1000.0f, 0.0f, 0.0f);
+    if (!jog_.running()) calibration_.jog_released();
+    if (calibration_.update(dt_s, encoder.count, settings_.get(IN_CAL_CUPS), settings_.get(IN_PULSES_PER_CUP))) {
+        const float ramp_s = settings_.get(IN_SOFT_START) * 0.001f;
+        calibration_pwm_ = std::min(calibration_pwm_ + (ramp_s > dt_s ? 100.0f * dt_s / ramp_s : 100.0f),
+                                    settings_.get(IN_MOTOR_TEST_PWM) * 0.1f);
+        pwm_ = calibration_pwm_;
+    } else {
+        calibration_pwm_ = 0.0f;
+    }
+    const bool was_running = test_run_.running();
+    const float test_pwm = test_run_.update(dt_s, encoder.count, control_rate_.hz(), test_params());
+    if (test_run_.running()) pwm_ = test_pwm;
+    if (calibration_.jammed()) show_alarm(AM_JAM);
+    if (was_running && !test_run_.running()) {
+        if (test_run_.message() == TestRun::Message::Jam) show_alarm(AM_JAM);
+        if (test_run_.message() == TestRun::Message::Lag) show_alarm(AM_LAG);
+    }
     if (connected_ && now_ms - refresh_ms_ >= 200) {
         refresh_ms_ = now_ms;
         budget_ = 12;
@@ -110,12 +136,23 @@ void VtApp::on_event(const Event &e) {
             case VT::KeyActivationCode::ButtonStillHeld: motor_.held(e.time_ms); break;
             default: motor_.stop(); break;   // released or aborted
             }
+        } else if (e.id == KEY_CAL_JOG) {
+            switch (static_cast<VT::KeyActivationCode>(e.value)) {
+            case VT::KeyActivationCode::ButtonPressedOrLatched:
+                if (mask_ != DM_CALIBRATION) break;
+                jog_.pressed(e.time_ms);
+                calibration_.jog_pressed();
+                break;
+            case VT::KeyActivationCode::ButtonStillHeld: jog_.held(e.time_ms); break;
+            default: jog_.stop(); break;
+            }
         } else if (static_cast<VT::KeyActivationCode>(e.value) == VT::KeyActivationCode::ButtonPressedOrLatched) {
             on_key(e.id);
         }
         break;
     case Event::Type::Value:
         if (settings_.set(e.id, e.value)) {
+            if (e.id == IN_CAL_CUPS) calibration_.cups_changed();
             sent_numbers_[e.id] = e.value;   // the terminal shows it already
             dirty_ = true;
             dirty_ms_ = e.time_ms;
@@ -125,7 +162,7 @@ void VtApp::on_event(const Event &e) {
         break;
     case Event::Type::Mask:
         // sent when a mask has an error; do not run the motor from a screen that may not be there
-        motor_.stop();
+        stop_motion();
         break;
     }
 }
@@ -135,8 +172,35 @@ void VtApp::on_key(std::uint16_t key) {
     switch (key) {
     case KEY_SETTINGS: show_mask(DM_SETTINGS); break;
     case KEY_SERVICE: show_mask(DM_SERVICE); break;
-    case KEY_CALIBRATE: show_mask(DM_CALIBRATION); break;
-    case KEY_TEST_RUN: show_mask(DM_TEST_RUN); break;
+    case KEY_CALIBRATE:
+        show_mask(DM_CALIBRATION);
+        calibration_.open();
+        break;
+    case KEY_TEST_RUN:
+        settings_.set(IN_TEST_SPACING, settings_.get(IN_TARGET_SPACING));
+        show_mask(DM_TEST_RUN);
+        test_run_.open();
+        break;
+    case KEY_CAL_START_STOP:   // on both screens
+        if (mask_ == DM_CALIBRATION) calibration_.start_stop();
+        if (mask_ == DM_TEST_RUN) test_run_.start_stop(test_params());
+        break;
+    case KEY_CAL_JOG_FINE:
+        if (mask_ == DM_CALIBRATION) calibration_.fine(settings_.get(IN_PULSES_PER_CUP));
+        break;
+    case KEY_CAL_ZERO:
+        if (mask_ == DM_CALIBRATION) calibration_.zero();
+        break;
+    case KEY_CAL_SAVE:
+        if (mask_ == DM_CALIBRATION) {
+            const std::uint32_t v = calibration_.save(settings_.get(IN_CAL_CUPS), settings_.get(IN_PULSES_PER_CUP));
+            if (v != 0 && settings_.set(IN_PULSES_PER_CUP, v)) {
+                dirty_ = true;
+                dirty_ms_ = isobus::SystemTiming::get_timestamp_ms();
+            }
+        }
+        break;
+    case KEY_ALARM_ACK: show_mask(alarm_return_); break;
     case KEY_MOTOR_TEST:
         test_pulses_ = 0;
         show_mask(DM_MOTOR_TEST);
@@ -150,13 +214,33 @@ void VtApp::on_key(std::uint16_t key) {
     case KEY_MOTOR_PWM_DOWN: change_setting(IN_MOTOR_TEST_PWM, -10); break;
     case KEY_TEST_SPEED_UP: change_setting(IN_TEST_SPEED, 5); break;
     case KEY_TEST_SPEED_DOWN: change_setting(IN_TEST_SPEED, -5); break;
-    default: break;   // calibration, test run and counters are not implemented yet
+    default: break;   // the counters are not implemented yet
     }
 }
 
 void VtApp::show_mask(std::uint16_t mask) {
-    motor_.allow(false);
+    stop_motion();
     if (vt_->send_change_active_mask(0, mask)) mask_ = mask;
+}
+
+void VtApp::show_alarm(std::uint16_t mask) {
+    alarm_return_ = mask_;
+    show_mask(mask);
+}
+
+void VtApp::stop_motion() {
+    motor_.allow(false);
+    jog_.allow(false);
+    calibration_.allow(false);
+    test_run_.allow(false);
+}
+
+bool VtApp::on_screen() const { return vt_->get_active_working_set_master_address() == ecu_->get_address(); }
+
+TestRun::Params VtApp::test_params() const {
+    const auto get = [this](std::uint16_t id, float scale) { return settings_.get(id) * scale; };
+    return {get(IN_TEST_SPEED, 0.1f), get(IN_TEST_SPACING, 0.001f), get(IN_PULSES_PER_CUP, 0.01f), get(IN_KP_POS, 0.01f),
+            get(IN_PI_KP, 0.01f), get(IN_PI_KI, 0.01f), get(IN_MAX_LAG, 0.1f), get(IN_SOFT_START, 0.001f)};
 }
 
 void VtApp::change_setting(std::uint16_t id, std::int32_t delta) {
@@ -170,7 +254,7 @@ void VtApp::change_setting(std::uint16_t id, std::int32_t delta) {
 }
 
 bool VtApp::take_settings_to_save(std::uint32_t now_ms) {
-    if (!dirty_ || motor_.running() || static_cast<std::int32_t>(now_ms - dirty_ms_) < 2000) return false;
+    if (!dirty_ || pwm_ > 0.0f || static_cast<std::int32_t>(now_ms - dirty_ms_) < 2000) return false;
     dirty_ = false;
     return true;
 }
@@ -193,8 +277,34 @@ void VtApp::read_speed(std::uint32_t now_ms) {
     if (speed_->get_number_received_wheel_based_speed_sources() > 0) use(speed_->get_received_wheel_based_speed(0), "WHEEL");
 }
 
+void VtApp::refresh_calibration() {
+    const std::uint32_t old_value = settings_.get(IN_PULSES_PER_CUP), pulses = calibration_.pulses();
+    const std::uint32_t new_value = calibration_.value(settings_.get(IN_CAL_CUPS));
+    text(OUT_CAL_MESSAGE, 40, centered(latin2(message_text(calibration_.message())), 40));
+    const auto step = static_cast<int>(calibration_.step());
+    const std::uint16_t circles[] = {OBJ_CAL_STEP1, OBJ_CAL_STEP2, OBJ_CAL_STEP3};
+    for (int i = 0; i < 3; ++i) fill(circles[i], ELLIPSE_FILL, i < step ? FILL_GREEN : i == step ? FILL_ORANGE : FILL_GREY);
+    number(OUT_CAL_PULSES, pulses);
+    number(OUT_CAL_CUPS_DONE, static_cast<std::uint32_t>(std::lround(pulses * 1000.0 / old_value)));
+    number(OUT_CAL_NEW, new_value);
+    const double deviation = new_value == 0 ? 0.0 : (static_cast<double>(new_value) / old_value - 1.0) * 10000.0;
+    number(OUT_CAL_DEVIATION, static_cast<std::uint32_t>(std::lround(100000.0 + std::min(deviation, 1e8))));
+}
+
+void VtApp::refresh_test_run() {
+    const TestRun::Params p = test_params();
+    text(OUT_TEST_MESSAGE, 40, centered(latin2(message_text(test_run_.message())), 40));
+    number(OUT_TEST_CUPS_TARGET, static_cast<std::uint32_t>(std::lround(TestRun::target_cups_s(p) * 100.0f)));
+    number(OUT_TEST_CUPS_ACTUAL, static_cast<std::uint32_t>(std::lround(rate_.hz() / p.pulses_per_cup * 100.0f)));
+    number(OUT_TEST_POSITION_ERROR, static_cast<std::uint32_t>(std::lround(10000.0f + test_run_.error_cups() * 100.0f)));
+    number(OUT_TEST_DISTANCE, static_cast<std::uint32_t>(std::lround(test_run_.distance_m() * 10.0f)));
+    number(OUT_TEST_MAX_SPEED, static_cast<std::uint32_t>(std::lround(test_run_.max_speed_kmh() * 10.0f)));
+}
+
 void VtApp::refresh(float pwm) {
-    // the motor test first, so a full budget never delays it
+    // the open screen first, so a full budget never delays it
+    if (mask_ == DM_CALIBRATION) refresh_calibration();
+    if (mask_ == DM_TEST_RUN) refresh_test_run();
     const bool on = motor_.running();
     number(VAR_MOTOR_PWM, static_cast<std::uint32_t>(std::lround(pwm * 100.0f)));
     text(OUT_MOTOR_TEST_STATE, 8, on ? "FOROG" : "\xC1LL");
@@ -214,9 +324,9 @@ void VtApp::refresh(float pwm) {
     fill(OBJ_WORK_SWITCH_LED, ELLIPSE_FILL, work_down_ ? FILL_GREEN : FILL_GREY);
     text(OUT_STATUS_TEXT, 9, "  TESZT");
     fill(OBJ_STATUS_BOX, RECTANGLE_FILL, FILL_ORANGE);
-    text(OUT_MOTOR_STATE, 8, on ? "FOROG" : "\xC1LL");
-    text(OUT_CAL_MESSAGE, 40, "          M\xE9g nincs k\xE9sz");
-    text(OUT_TEST_MESSAGE, 40, "          M\xE9g nincs k\xE9sz");
+    text(OUT_MOTOR_STATE, 8, pwm > 0.0f ? "FOROG" : "\xC1LL");
+    if (mask_ != DM_CALIBRATION) refresh_calibration();
+    if (mask_ != DM_TEST_RUN) refresh_test_run();
     for (const Fixed &f : NOT_YET) number(f.id, f.value);
 }
 
@@ -227,7 +337,7 @@ void VtApp::number(std::uint16_t id, std::uint32_t value) {
     if (vt_->send_change_numeric_value(id, value)) sent_numbers_[id] = value;
 }
 
-void VtApp::text(std::uint16_t id, std::size_t length, const char *latin2) {
+void VtApp::text(std::uint16_t id, std::size_t length, const std::string &latin2) {
     std::string s(latin2);
     s.resize(length, ' ');
     const auto it = sent_texts_.find(id);
@@ -248,7 +358,7 @@ std::string VtApp::status() const {
     std::snprintf(s, sizeof(s),
                   "Verzió: %s\nTerminál: %s\nMotor: %s, PWM %.1f %%\nJeladó: %.0f imp/s, %lu imp\n"
                   "Munkakapcsoló: %s\nSebesség: %.1f km/h (%s)",
-                  KRUMPLI_FW_VERSION, connected_ ? "csatlakozva" : "nincs", motor_.running() ? "forog" : "áll", pwm_,
+                  KRUMPLI_FW_VERSION, connected_ ? "csatlakozva" : "nincs", pwm_ > 0.0f ? "forog" : "áll", pwm_,
                   rate_.hz(), static_cast<unsigned long>(test_pulses_), work_down_ ? "lent" : "fent", speed_kmh_, speed_source_);
     return s;
 }

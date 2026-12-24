@@ -1,4 +1,4 @@
-// Potato planter controller, ESP32S3 RCv1.7. Version 0.1: VT screens, motor test, WiFi update. It does not plant yet.
+// Potato planter controller, ESP32S3 RCv1.7. VT screens, motor test, calibration, test run, WiFi update. It does not plant yet.
 #include "board_io.hpp"
 #include "ota_web.hpp"
 #include "storage.hpp"

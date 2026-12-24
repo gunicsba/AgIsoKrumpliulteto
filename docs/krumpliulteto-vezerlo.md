@@ -141,7 +141,12 @@ Szabályok:
   értéket, és az eltérést %-ban.
 - Csak álló gépnél (v = 0) és felemelt munkakapcsolónál engedélyezett; bármelyik feltétel megszűnése → motor áll,
   a kalibráció megszakad.
-- A léptetés lassú, áramkorláttal; elakadásfigyelés itt is él.
+- A kalibráció a **motortesztnél beállított PWM-mel** forgat, szabályzó és áramkorlát nélkül (a MOT9 áramát nem
+  mérjük). Ezért előbb a motorteszten kell lassú, de biztosan induló PWM-et beállítani. 2 s impulzus nélkül →
+  elakadás riasztás.
+- FINOM: az eddigi impulzus/csésze huszada. Hátrafelé nem tud forogni, túlfutás után a következő csészére kell
+  ráállni, és újra NULLA.
+- A rákérdezés `0,5/N` eltéréstől jön: a MENTÉS-t még egyszer meg kell nyomni.
 
 ### 5.2 Próbafutás (cél km/h és tőtáv)
 
@@ -158,7 +163,10 @@ a tervezett sebességet és tőtávot, és be lehet hangolni a szabályzót.
   közelében van, vagy a pozícióhiba nő, az üzenetsor jelzi: a hajtás nem bírja ezt a sebességet/tőtávot.
 - Ugyanazok a feltételek, mint a kalibrációnál: álló gép, felemelt munkakapcsoló, bármelyik megszűnése → STOP.
   Üres tartállyal, vagy a kiejtett gumót fel kell fogni.
-- Riasztások (elakadás, nagy lemaradás, motor hiba) itt is élnek.
+- Riasztások itt is élnek: elakadás (kb. 1 s impulzus nélkül), nagy lemaradás (3 s a határon). Motor hiba jelzés nincs.
+- A belső PI hibája a 10 csésze/s százalékában értendő: `Kp` = PWM % / sebességhiba %, `Ki` ugyanez másodpercenként.
+- A fordulat és az áram 0 marad: a motorfordulatonkénti impulzus nem ismert, az áramot nem mérjük.
+- 2300 imp/s fölött nem indul, mert a jeladó bemenet kb. 2,5 kHz-ig számol pontosan.
 
 ### 5.3 Motorteszt (fix PWM, nyomva tartásra)
 
